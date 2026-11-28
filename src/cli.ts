@@ -1,5 +1,6 @@
 import cac from 'cac';
 import { analyze, type AnalyzeOptions } from './analyze.js';
+import { buildReportData, formatReportSummary, openFile, renderReport, writeReport } from './commands/report.js';
 import { buildScanReport, formatScan, rankedFiles } from './commands/scan.js';
 import { buildShowReport, formatShow, resolveFileArg } from './commands/show.js';
 import { collectSources, formatSources } from './commands/sources.js';
@@ -73,6 +74,23 @@ common(cli.command('show <file>', 'Show every stuck incident recorded for one fi
     const limit = positiveInt(o.limit, 'limit');
     if (o.json) printJson(report);
     else print(formatShow(report, limit ? { limit } : {}));
+  });
+
+common(cli.command('report', 'Write an offline HTML heatmap report'))
+  .option('-o, --out <file>', 'Output file (default: stuckmap.html)')
+  .option('--open', 'Open the report in the default browser')
+  .option('--no-excerpts', 'Leave out evidence text and prompts')
+  .action(async (o: Opts) => {
+    const analysis = await analyze(analyzeOptions(o));
+    const data = buildReportData(analysis, { excerpts: o.excerpts !== false });
+    if (o.json) {
+      printJson(data);
+      return;
+    }
+    const html = await renderReport(data);
+    const out = writeReport(typeof o.out === 'string' ? o.out : 'stuckmap.html', html);
+    print(formatReportSummary(out, data, Buffer.byteLength(html)));
+    if (o.open) openFile(out);
   });
 
 cli

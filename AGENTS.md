@@ -17,6 +17,8 @@ ranks the files where agents got stuck. Full design: `docs/design.md`.
 - `src/adapters/` — one file per agent. `claude-code.ts` is the reference implementation.
 - `src/core/repo.ts` — maps working directories to repositories (worktrees collapse onto the main repo).
 - `src/commands/` — one module per CLI command; keep logic in pure functions so tests can call them directly.
+- `src/scoring/core.ts` — pure scoring math shared by the CLI and the browser report. Keep it free of Node imports.
+- `src/report/` — the HTML report: `data.ts` (embedded data format), `template.ts`/`styles.ts`, and `app.ts` (browser code, bundled to `dist/report-app.js`; bundled on the fly with esbuild when running from source).
 - `fixtures/` — **synthetic** logs that mirror the real formats. One directory per fixture set (`basic`, `friction`); `__REPO__` / `__OTHER__` are replaced by temp paths in `test/helpers.ts`.
 
 ## Rules
@@ -25,3 +27,4 @@ ranks the files where agents got stuck. Full design: `docs/design.md`.
 - No network access at runtime unless the user passes an explicit `--llm` flag (later milestones).
 - Adapters must tolerate unknown fields and malformed lines: count and skip, never crash.
 - Every new adapter or signal ships with fixture-driven tests.
+- Report code renders log-derived text with `textContent` only, never `innerHTML`; embedded JSON goes through `safeJson`.
