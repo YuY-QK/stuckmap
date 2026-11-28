@@ -6,32 +6,39 @@
 
 🔒 **100% local.** stuckmap only reads the logs already on your machine. Nothing is uploaded.
 
-> 🚧 Early development (milestone M0). The design is in [docs/design.md](docs/design.md).
+> 🚧 Early development (milestone M1). Design: [docs/design.md](docs/design.md) · Signals: [docs/signals.md](docs/signals.md)
 
-## What works today
+## Usage
 
 ```bash
 pnpm install && pnpm build
-node dist/cli.js sources              # agent logs found + sessions in this repo
-node dist/cli.js sources --all-repos  # every repository your agents worked in
-node dist/cli.js sources --since 30d --json
+node dist/cli.js                      # = scan: rank stuck files in this repo (last 90 days)
+node dist/cli.js scan --since all --top 10
+node dist/cli.js show src/billing.ts  # every incident, with evidence
+node dist/cli.js sources --all-repos  # which logs were found, which repos they cover
 ```
 
 Example output:
 
 ```
-stuckmap sources · /home/me/my-app
+stuckmap scan · /home/me/my-app · since 2026-08-30 · 412 episodes (Claude Code 412)
+Repo Friction Index (RFI): 2.31
 
-Agent        Log files  Sessions  Sub-agents  In this repo  Episodes  Time range
-Claude Code         42        38           6            11       127  2026-09-02 → 2026-11-28
+#  File                         Score  Episodes  Top signals
+1  src/billing/proration.ts       9.4        11  human correction ×6, edit thrash ×4
+2  src/db/migrations/runner.ts    7.8         8  command failed ×9, failed edit ×3
+3  packages/ui/theme/tokens.ts    6.1        14  search flail ×12
 ```
+
+Every scan also saves what it found (redacted, truncated) to `~/.cache/stuckmap`,
+so history survives when agents clean up old transcripts. `--no-cache` disables this.
 
 ## Roadmap
 
 | Milestone | What |
 |---|---|
 | **M0** ✅ | Unified event model, Claude Code adapter, repo matching, `sources` |
-| M1 | Episodes, stuck signals (failed edits, edit thrash, test failures, human corrections…), `scan` |
+| **M1** ✅ | Episodes, 8 stuck signals, scoring, `scan` / `show`, history cache, redaction |
 | M2 | Offline HTML heatmap report |
 | M3 | Codex adapter, `docs` — generate AGENTS.md / CLAUDE.md notes from evidence |
 | M4 | `compare` (before/after), share card, public demo report |

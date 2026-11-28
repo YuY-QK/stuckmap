@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { selectAdapters } from '../adapters/index.js';
+import { buildEpisodes } from '../core/episodes.js';
 import { findRepo, type RepoInfo } from '../core/repo.js';
 import type { AgentKind, Session } from '../core/schema.js';
 import { renderTable } from '../util/table.js';
@@ -44,18 +45,19 @@ export interface SourcesReport {
   repos: RepoSummary[];
 }
 
-export function countEpisodes(session: Session): number {
-  return session.events.filter((e) => e.kind === 'human_prompt').length;
-}
-
-/** Repositories a session ran in (by its working directories). */
-export function sessionRepos(session: Session): string[] {
-  const ids = new Set<string>();
-  for (const cwd of session.cwds) {
-    const repo = findRepo(cwd);
-    if (repo) ids.add(repo.id);
+/**
+ * Prompted episodes per repository for one session. Attribution is per episode
+ * (by the directory it ran in), so a session that moves between repositories
+ * is split correctly.
+ */
+export function episodesByRepo(session: Session): Map<string, number> {
+  const perRepo = new Map<string, number>();
+  for (const ep of buildEpisodes(session)) {
+    const repo = findRepo(ep.cwd);
+    if (!repo) continue;
+    perRepo.set(repo.id, (perRepo.get(repo.id) ?? 0) + (ep.prompt !== undefined ? 1 : 0));
   }
-  return [...ids];
+  return perRepo;
 }
 
 export async function collectSources(opts: SourcesOptions = {}): Promise<SourcesReport> {
@@ -90,8 +92,7 @@ export async function collectSources(opts: SourcesOptions = {}): Promise<Sources
       if (!summary.firstAt || s.startedAt < summary.firstAt) summary.firstAt = s.startedAt;
       if (!summary.lastAt || s.endedAt > summary.lastAt) summary.lastAt = s.endedAt;
 
-      const episodes = countEpisodes(s);
-      for (const id of sessionRepos(s)) {
+      for (const [id, episodes] of episodesByRepo(s)) {
         let r = repoMap.get(id);
         if (!r) {
           r = { id, sessions: 0, episodes: 0, agents: [], lastAt: s.endedAt };
@@ -162,7 +163,7 @@ export function formatSources(report: SourcesReport, opts: { allRepos?: boolean 
   } else if (report.repo && report.agents.every((a) => a.repoSessions === 0)) {
     out.push('No sessions for this repository yet. Use --all-repos to see where your agents have worked.');
   } else {
-    out.push('Next: `stuckmap scan` (coming in M1) will rank the files where agents got stuck.');
+    out.push('Next: run `stuckmap scan` in a repository to rank the files where agents got stuck.');
   }
   return out.join('\n');
 }

@@ -26,6 +26,7 @@ import type { Adapter, DiscoverOptions, LoadResult } from './types.js';
 type Json = Record<string, unknown>;
 
 const INTERRUPT_MARK = '[Request interrupted by user';
+const NO_MATCHES_RE = /^\s*(No matches found|No files found)\b/;
 const DENIED_RE =
   /(the user doesn't want to (proceed|take this action)|user (rejected|denied)|permission (to use .+ )?(has been |was )?denied)/i;
 const TEST_CMD_RE =
@@ -147,6 +148,7 @@ export function entryToEvents(entry: Json): AgentEvent[] {
           ok,
           ...(exit && { exitCode: Number(exit[1]) }),
           ...(!ok && { errorText: truncate(text) }),
+          ...(ok && NO_MATCHES_RE.test(text) && { noMatches: true }),
         });
         if (!ok && (DENIED_RE.test(text) || (decision && /^(deny|denied|reject)/i.test(decision)))) {
           events.push({ kind: 'permission_denied', t, callId });
@@ -158,7 +160,10 @@ export function entryToEvents(entry: Json): AgentEvent[] {
 
     const text = contentText(content);
     if (text.includes(INTERRUPT_MARK)) return [{ kind: 'interrupt', t }];
-    if (isHumanText(entry, text)) events.push({ kind: 'human_prompt', t, text: truncate(text) });
+    if (isHumanText(entry, text)) {
+      const cwd = str(entry.cwd);
+      events.push({ kind: 'human_prompt', t, text: truncate(text), ...(cwd && { cwd }) });
+    }
     return events;
   }
 

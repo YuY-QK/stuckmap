@@ -35,7 +35,7 @@ export interface EditFingerprint {
 }
 
 export type AgentEvent =
-  | { kind: 'human_prompt'; t: string; text: string }
+  | { kind: 'human_prompt'; t: string; text: string; cwd?: string }
   | { kind: 'interrupt'; t: string }
   | { kind: 'agent_text'; t: string; text: string }
   | {
@@ -52,10 +52,21 @@ export type AgentEvent =
       /** Working directory the call ran in, when the log records it. */
       cwd?: string;
     }
-  | { kind: 'tool_result'; t: string; callId: string; ok: boolean; exitCode?: number; errorText?: string }
+  | {
+      kind: 'tool_result';
+      t: string;
+      callId: string;
+      ok: boolean;
+      exitCode?: number;
+      errorText?: string;
+      /** A search that succeeded but found nothing. */
+      noMatches?: boolean;
+    }
   | { kind: 'permission_denied'; t: string; callId: string };
 
 export type AgentEventKind = AgentEvent['kind'];
+export type ToolCallEvent = Extract<AgentEvent, { kind: 'tool_call' }>;
+export type ToolResultEvent = Extract<AgentEvent, { kind: 'tool_result' }>;
 
 /** Max characters kept for any free text copied out of a log. */
 export const MAX_TEXT = 4096;
