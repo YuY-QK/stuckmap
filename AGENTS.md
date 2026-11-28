@@ -1,0 +1,27 @@
+# stuckmap — notes for coding agents
+
+stuckmap reads local AI-agent session logs (Claude Code first, Codex next) and
+ranks the files where agents got stuck. Full design: `docs/design.md`.
+
+## Commands
+
+- `pnpm install` — install deps (Node ≥ 20, pnpm 10)
+- `pnpm test` — vitest, fixture-driven
+- `pnpm typecheck` — `tsc --noEmit`
+- `pnpm build` — bundles `src/cli.ts` to `dist/cli.js` with tsup
+- `pnpm dev -- sources --all-repos` — run the CLI from source
+
+## Layout
+
+- `src/core/schema.ts` — the unified event model. Adapters produce it; nothing downstream reads raw logs.
+- `src/adapters/` — one file per agent. `claude-code.ts` is the reference implementation.
+- `src/core/repo.ts` — maps working directories to repositories (worktrees collapse onto the main repo).
+- `src/commands/` — one module per CLI command; keep logic in pure functions so tests can call them directly.
+- `fixtures/` — **synthetic** logs that mirror the real formats. `__REPO__` / `__OTHER__` are replaced by temp paths in `test/helpers.ts`.
+
+## Rules
+
+- Never commit real session logs or anything copied from them. Fixtures are hand-written.
+- No network access at runtime unless the user passes an explicit `--llm` flag (later milestones).
+- Adapters must tolerate unknown fields and malformed lines: count and skip, never crash.
+- Every new adapter or signal ships with fixture-driven tests.
