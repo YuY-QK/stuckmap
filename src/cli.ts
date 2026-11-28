@@ -1,5 +1,6 @@
 import cac from 'cac';
 import { analyze, type AnalyzeOptions } from './analyze.js';
+import { formatDocs, runDocs } from './commands/docs.js';
 import { buildReportData, formatReportSummary, openFile, renderReport, writeReport } from './commands/report.js';
 import { buildScanReport, formatScan, rankedFiles } from './commands/scan.js';
 import { buildShowReport, formatShow, resolveFileArg } from './commands/show.js';
@@ -43,7 +44,7 @@ const printJson = (value: unknown) => print(JSON.stringify(value, null, 2));
 function common<T extends ReturnType<typeof cli.command>>(cmd: T): T {
   return cmd
     .option('--since <when>', 'Time window: 30d, 2w, 2026-11-01, or "all" (default: 90d)')
-    .option('--agent <list>', 'Comma-separated agents to read (claude-code)')
+    .option('--agent <list>', 'Comma-separated agents to read (claude-code,codex)')
     .option('--repo <dir>', 'Analyze the repository containing <dir> (default: cwd)')
     .option('--config <file>', 'Config file (default: <repo>/stuckmap.config.json)')
     .option('--no-cache', 'Do not read or update the local history cache')
@@ -76,6 +77,33 @@ common(cli.command('show <file>', 'Show every stuck incident recorded for one fi
     else print(formatShow(report, limit ? { limit } : {}));
   });
 
+common(cli.command('docs', 'Turn the evidence for the most-stuck files into AGENTS.md / CLAUDE.md notes'))
+  .option('--top <n>', 'How many of the most-stuck files to cover (default: 5)')
+  .option('--llm <backend>', 'claude-cli (default), codex-cli, or none (write the prompt to a file)')
+  .option('--model <name>', 'Model passed to the CLI backend')
+  .option('--response <file>', 'Use a saved model answer instead of calling a backend')
+  .option('--prompt-out <file>', 'With --llm none: where to write the prompt (default: stuckmap-docs-prompt.md)')
+  .option('--target <name>', 'AGENTS.md, CLAUDE.md, or auto (default: auto)')
+  .option('--nested', "Write each file's notes next to it (e.g. src/billing/AGENTS.md)")
+  .option('--write', 'Apply the changes (default is a dry run)')
+  .action(async (o: Opts) => {
+    const analysis = await analyze(analyzeOptions(o));
+    const top = positiveInt(o.top, 'top');
+    const result = await runDocs(analysis, {
+      ...(top && { top }),
+      ...(typeof o.llm === 'string' && { llm: o.llm }),
+      ...(o.model !== undefined && { model: String(o.model) }),
+      ...(typeof o.response === 'string' && { response: o.response }),
+      ...(typeof o.promptOut === 'string' && { promptOut: o.promptOut }),
+      ...(typeof o.target === 'string' && { target: o.target }),
+      nested: Boolean(o.nested),
+      write: Boolean(o.write),
+      log: (m) => process.stderr.write(`${m}\n`),
+    });
+    if (o.json) printJson(result.kind === 'notes' ? { ...result, writes: result.writes.map(({ before: _b, ...w }) => w) } : result);
+    else print(formatDocs(result));
+  });
+
 common(cli.command('report', 'Write an offline HTML heatmap report'))
   .option('-o, --out <file>', 'Output file (default: stuckmap.html)')
   .option('--open', 'Open the report in the default browser')
@@ -96,7 +124,7 @@ common(cli.command('report', 'Write an offline HTML heatmap report'))
 cli
   .command('sources', 'List detected agent logs and the sessions that belong to this repo')
   .option('--since <when>', 'Only sessions active since e.g. 30d, 2w, 2026-11-01')
-  .option('--agent <list>', 'Comma-separated agents to read (claude-code)')
+  .option('--agent <list>', 'Comma-separated agents to read (claude-code,codex)')
   .option('--repo <dir>', 'Report on the repository containing <dir> (default: cwd)')
   .option('--all-repos', 'List every repository found in the logs')
   .option('--home <dir>', 'Read logs from another home directory')

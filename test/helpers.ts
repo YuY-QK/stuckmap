@@ -42,15 +42,20 @@ function replaceInTree(dir: string, replacements: Record<string, string>): void 
 }
 
 /** Files committed to the fixture repository, per fixture set. */
-const REPO_FILES: Record<FixtureSet, string[]> = {
-  basic: [],
-  friction: ['src/billing.ts', 'src/money.ts', 'src/ui/theme.ts', 'test/billing.test.ts'],
-};
+const FRICTION_FILES = ['src/billing.ts', 'src/money.ts', 'src/ui/theme.ts', 'test/billing.test.ts'];
 
-export type FixtureSet = 'basic' | 'friction';
+/** Which agent fixtures each set installs, and which files its repo has. */
+const SETS = {
+  basic: { claude: 'basic', codex: null, files: [] as string[] },
+  friction: { claude: 'friction', codex: null, files: FRICTION_FILES },
+  codex: { claude: null, codex: 'friction', files: FRICTION_FILES },
+  mixed: { claude: 'friction', codex: 'friction', files: FRICTION_FILES },
+} as const;
+
+export type FixtureSet = keyof typeof SETS;
 
 /**
- * Build a fake home directory with a Claude Code fixture set installed, a real
+ * Build a fake home directory with agent fixture logs installed, a real
  * git repo at __REPO__ (with a `sub/` directory) and a plain dir at __OTHER__.
  * Also returns a private cache dir so tests never touch ~/.cache.
  */
@@ -60,12 +65,22 @@ export function setupClaudeHome(set: FixtureSet = 'basic'): { home: string; repo
   const repo = path.join(root, 'work', 'demo-repo');
   const other = path.join(root, 'work', 'not-a-repo');
   const cacheDir = path.join(root, 'cache');
-  initRepo(repo, REPO_FILES[set]);
+  const spec = SETS[set];
+  initRepo(repo, [...spec.files]);
   mkdirSync(path.join(repo, 'sub'), { recursive: true });
   mkdirSync(other, { recursive: true });
 
-  const projects = path.join(home, '.claude', 'projects');
-  cpSync(path.join(FIXTURES, 'claude-code', set, 'projects'), projects, { recursive: true });
-  replaceInTree(projects, { __REPO__: repo, __OTHER__: other });
+  mkdirSync(home, { recursive: true });
+  const replacements = { __REPO__: repo, __OTHER__: other };
+  if (spec.claude) {
+    const projects = path.join(home, '.claude', 'projects');
+    cpSync(path.join(FIXTURES, 'claude-code', spec.claude, 'projects'), projects, { recursive: true });
+    replaceInTree(projects, replacements);
+  }
+  if (spec.codex) {
+    const sessions = path.join(home, '.codex', 'sessions');
+    cpSync(path.join(FIXTURES, 'codex', spec.codex, 'sessions'), sessions, { recursive: true });
+    replaceInTree(sessions, replacements);
+  }
   return { home, repo, other, cacheDir };
 }

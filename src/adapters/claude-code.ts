@@ -6,6 +6,7 @@ import type { AgentEvent, EditFingerprint, Session, ToolCategory } from '../core
 import { truncate } from '../core/schema.js';
 import { shortHash } from '../util/hash.js';
 import { readJsonl, type JsonlStats } from '../util/jsonl.js';
+import { TEST_CMD_RE } from './shell.js';
 import type { Adapter, DiscoverOptions, LoadResult } from './types.js';
 
 /**
@@ -29,8 +30,6 @@ const INTERRUPT_MARK = '[Request interrupted by user';
 const NO_MATCHES_RE = /^\s*(No matches found|No files found)\b/;
 const DENIED_RE =
   /(the user doesn't want to (proceed|take this action)|user (rejected|denied)|permission (to use .+ )?(has been |was )?denied)/i;
-const TEST_CMD_RE =
-  /\b(pytest|py\.test|jest|vitest|mocha|ava|go test|cargo (nextest|test)|(npm|pnpm|yarn|bun)( run)? test|bun test|rspec|phpunit|mvn( \S+)* test|gradlew? test|tox|nox|ctest|dotnet test|mix test|deno test|playwright test)\b/;
 
 const TOOL_CATEGORY: Record<string, ToolCategory> = {
   Read: 'read',

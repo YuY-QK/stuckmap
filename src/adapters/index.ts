@@ -1,9 +1,10 @@
 import type { AgentKind } from '../core/schema.js';
 import { claudeCode } from './claude-code.js';
+import { codex } from './codex.js';
 import type { Adapter } from './types.js';
 
-/** Registered adapters. Codex lands in M3 (docs/design.md §8). */
-export const adapters: Adapter[] = [claudeCode];
+/** Registered adapters. */
+export const adapters: Adapter[] = [claudeCode, codex];
 
 export const ADAPTER_NAMES: Partial<Record<AgentKind, string>> = Object.fromEntries(
   adapters.map((a) => [a.kind, a.displayName]),
