@@ -1,30 +1,49 @@
+<div align="center">
+
 # stuckmap
 
-> **Find where AI coding agents get stuck in your codebase — and fix it.**
->
-> 从本地 AI 编程 Agent（Claude Code / Codex …）的会话日志中，找出代码库里让 Agent 反复卡住的文件，生成热力图与针对性的 AGENTS.md / CLAUDE.md 说明，并用数据验证效果。
+**Find where AI coding agents get stuck in your codebase — and fix it.**
 
-🔒 **100% local.** stuckmap only reads the logs already on your machine. Nothing is uploaded.
+stuckmap reads the Claude Code and Codex session logs already on your machine,
+ranks the files where agents keep failing, and turns that evidence into
+AGENTS.md notes you can prove helped.
 
-> 🚧 Early development (milestone M3). Design: [docs/design.md](docs/design.md) · Signals: [docs/signals.md](docs/signals.md)
+[![CI](https://github.com/YuY-QK/stuckmap/actions/workflows/ci.yml/badge.svg)](https://github.com/YuY-QK/stuckmap/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/stuckmap)](https://www.npmjs.com/package/stuckmap)
+![100% local](https://img.shields.io/badge/data-100%25%20local-2ea44f)
+![license](https://img.shields.io/badge/license-MIT-blue)
 
-## Usage
+[中文说明](README.zh-CN.md)
+
+![stuckmap report](docs/images/demo.gif)
+
+<sub>Demo built from synthetic logs (`pnpm demo`). Your report comes from your own sessions.</sub>
+
+</div>
 
 ```bash
-pnpm install && pnpm build
-node dist/cli.js                      # = scan: rank stuck files in this repo (last 90 days)
-node dist/cli.js scan --since all --top 10
-node dist/cli.js show src/billing.ts  # every incident, with evidence
-node dist/cli.js report --open        # offline HTML heatmap (single file, no network)
-node dist/cli.js docs                 # draft AGENTS.md notes from the evidence (dry run)
-node dist/cli.js docs --write         # …and write them
-node dist/cli.js sources --all-repos  # which logs were found, which repos they cover
+npx stuckmap            # in any repo you've used Claude Code or Codex in
 ```
 
-Example output:
+🔒 **Nothing leaves your machine.** stuckmap reads local logs, makes no network
+requests, has no telemetry, and redacts secrets, emails and private IPs from
+everything it stores or shows.
 
-```
-stuckmap scan · /home/me/my-app · since 2026-08-30 · 412 episodes (Claude Code 412)
+## Why
+
+You already know the feeling: some modules the agent nails, others it fumbles
+every time — the edit "can't find the text to replace", the tests fail the same
+way three times, you type *"no, that's wrong"* again. That evidence is sitting in
+your session logs. stuckmap turns it into a map.
+
+**Where agents get stuck is where your codebase holds knowledge that isn't
+written down** — and new teammates usually stumble in exactly the same places.
+
+## What you get
+
+```text
+$ npx stuckmap
+stuckmap scan · ~/code/my-app · since 2026-08-30 · 412 episodes (Claude Code 318, Codex 94)
 Repo Friction Index (RFI): 2.31
 
 #  File                         Score  Episodes  Top signals
@@ -32,60 +51,107 @@ Repo Friction Index (RFI): 2.31
 2  src/db/migrations/runner.ts    7.8         8  command failed ×9, failed edit ×3
 3  packages/ui/theme/tokens.ts    6.1        14  search flail ×12
 ```
+<sub>Example output.</sub>
 
-Every scan also saves what it found (redacted, truncated) to `~/.cache/stuckmap`,
-so history survives when agents clean up old transcripts. `--no-cache` disables this.
-
-## Turn evidence into AGENTS.md notes
-
-`stuckmap docs` takes the most-stuck files, packs their (redacted) incidents —
-what the agent was asked, what failed, what you said — and asks a model to write
-a few specific notes per file. Every note must cite the incidents it is based
-on; uncited notes are dropped. Notes go into a marked block in `AGENTS.md`
-(or `CLAUDE.md`, or next to each file with `--nested`), so re-running only
-replaces stuckmap's block.
-
-stuckmap holds no API key. It uses an agent CLI you already have:
-
-| `--llm` | What runs |
+| Command | What it does |
 |---|---|
-| `claude-cli` (default) | `claude -p`, in an empty temp directory |
+| `stuckmap` / `scan` | Rank the files where agents got stuck |
+| `stuckmap show <file>` | Every incident for a file: the task, what failed, what you said |
+| `stuckmap report --open` | One offline HTML file: heatmap, ranking, trend, evidence drawer |
+| `stuckmap docs` | Draft AGENTS.md / CLAUDE.md notes from the evidence (dry run; `--write` to apply) |
+| `stuckmap compare` | Friction before vs. after the notes were added |
+| `stuckmap card` | A shareable 1200×630 image (`--anonymize` for private repos) |
+| `stuckmap sources` | Which logs were found and which repos they cover |
+
+All commands take `--since 30d`, `--agent claude-code,codex`, `--json`.
+
+![share card](docs/images/card.png)
+
+## How it works
+
+1. **Read** each agent's logs and normalize them into one event model
+   (Claude Code: `~/.claude/projects`; Codex: `~/.codex/sessions`).
+2. **Split** sessions into *episodes*: one human prompt and everything the agent
+   did until the next one.
+3. **Detect** eight deterministic stuck signals per episode — failed edits, edit
+   thrash and reverts, searching around before finding a file, failing commands
+   (blamed on the files in the stack trace), your corrections and interrupts,
+   denied actions, abandoned work. No LLM involved; every point is traceable to
+   evidence. Details: [docs/signals.md](docs/signals.md).
+4. **Score** each file by friction per episode that touched it, smoothed toward
+   the repo average so files seen once don't top the list by accident.
+
+Agents delete old transcripts (Claude Code keeps about 30 days by default), so each
+scan also saves what it found — redacted and truncated — to `~/.cache/stuckmap`.
+
+## From evidence to better agent instructions
+
+```bash
+stuckmap docs            # preview notes for the 5 most-stuck files
+stuckmap docs --write    # write them into AGENTS.md (or CLAUDE.md, or --nested)
+# …keep working for a couple of weeks…
+stuckmap compare         # did the notes help?
+```
+
+`docs` hands the redacted evidence to a model and requires every note to cite the
+incidents it is based on — uncited notes are dropped, so generic advice can't get
+in. stuckmap holds no API key; it uses a CLI you already have:
+
+| `--llm` | Runs |
+|---|---|
+| `claude-cli` (default) | `claude -p` in an empty temp directory |
 | `codex-cli` | `codex exec --sandbox read-only` |
-| `none` | writes the prompt to a file; answer it with any model (or let your agent do it), then `stuckmap docs --response answer.json` |
+| `none` | writes the prompt to a file — answer it with any model, then `--response answer.json` |
 
-It is a dry run until you add `--write`.
+Notes live in a marked block, so re-running only replaces stuckmap's part.
 
-**Agent skill:** `skills/stuckmap/SKILL.md` lets Claude Code or Codex run stuckmap
-for you ("where do agents get stuck in this repo?") and write the notes itself
-via `--llm none` / `--response`.
+**As an agent skill:** copy [`skills/stuckmap`](skills/stuckmap/SKILL.md) into your
+skills folder and ask your agent *"where do agents get stuck in this repo?"* — it can
+run stuckmap and write the notes itself.
 
-## HTML report
+## Configuration
 
-`stuckmap report` writes one self-contained HTML file: a treemap where area is
-lines of code and color is friction, a ranking, a weekly trend, and a drawer with
-every incident's evidence plus a "Copy as AGENTS.md note" button. Filters for
-agent and time window re-score in the browser. It makes no network requests;
-`--no-excerpts` leaves out all prompt and error text.
+Optional `stuckmap.config.json` at the repo root:
 
-![stuckmap report (synthetic demo data)](docs/images/report.png)
-
-<sub>Screenshot built from synthetic logs for illustration.</sub>
-
-## Roadmap
-
-| Milestone | What |
-|---|---|
-| **M0** ✅ | Unified event model, Claude Code adapter, repo matching, `sources` |
-| **M1** ✅ | Episodes, 8 stuck signals, scoring, `scan` / `show`, history cache, redaction |
-| **M2** ✅ | Offline HTML heatmap report |
-| **M3** ✅ | Codex adapter, `docs` — AGENTS.md / CLAUDE.md notes from evidence, agent skill |
-| M4 | `compare` (before/after), share card, public demo report |
+```json
+{
+  "since": "90d",
+  "weights": { "human_correction": 6 },
+  "disable": ["abandon"],
+  "ignore": ["generated/**", "*.snap"],
+  "lexicon": { "correction": ["跑不起来"] },
+  "minExposure": 2
+}
+```
 
 ## Supported agents
 
-- [x] Claude Code (`~/.claude/projects`)
-- [x] Codex CLI (`~/.codex/sessions`, `archived_sessions`)
-- [ ] Gemini CLI, OpenCode, Cursor, DeepSeek Harness — later
+- [x] Claude Code
+- [x] Codex CLI
+- [ ] Gemini CLI, OpenCode, Cursor, DeepSeek Harness — [adapters welcome](CONTRIBUTING.md)
+
+## FAQ
+
+**Does it upload my code or logs?** No. It reads files locally. The only time anything
+leaves is `stuckmap docs` with `--llm claude-cli`/`codex-cli`, which passes redacted
+excerpts to the CLI you chose — the same tool you already send your code to.
+
+**Is the score scientific?** It's a transparent heuristic: every signal is a simple rule,
+weights are configurable, and `show` / the report let you check each point against the
+raw evidence. `compare` exists so you can measure, not trust.
+
+**My agent's log format changed and stuckmap misses things.** Please open an issue with
+`stuckmap sources` output and the agent version (never attach real logs).
+
+## Development
+
+```bash
+pnpm install && pnpm test && pnpm build
+pnpm dev -- scan --since all     # run from source
+pnpm demo                        # regenerate the demo assets from synthetic logs
+```
+
+Design notes: [docs/design.md](docs/design.md) (Chinese) · Contributing: [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## License
 

@@ -1,13 +1,41 @@
 {
   "name": "stuckmap",
-  "version": "0.0.0",
-  "description": "Find where AI coding agents get stuck in your codebase — from your local agent session logs. 100% local.",
+  "version": "0.1.0",
+  "description": "Find where AI coding agents (Claude Code, Codex) get stuck in your codebase, from your local session logs — heatmap report, AGENTS.md notes, before/after proof. 100% local.",
+  "keywords": [
+    "agent",
+    "agents",
+    "agents-md",
+    "ai",
+    "claude",
+    "claude-code",
+    "codex",
+    "codex-cli",
+    "developer-experience",
+    "developer-tools",
+    "heatmap",
+    "observability",
+    "treemap"
+  ],
+  "homepage": "https://github.com/YuY-QK/stuckmap#readme",
+  "bugs": {
+    "url": "https://github.com/YuY-QK/stuckmap/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/YuY-QK/stuckmap.git"
+  },
+  "license": "MIT",
   "type": "module",
   "bin": {
     "stuckmap": "dist/cli.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "skills",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE"
   ],
   "engines": {
     "node": ">=20"
@@ -17,29 +45,12 @@
     "dev": "tsx src/cli.ts",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit"
-  },
-  "keywords": [
-    "ai",
-    "agent",
-    "claude-code",
-    "codex",
-    "agents-md",
-    "developer-tools",
-    "heatmap"
-  ],
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/YuY-QK/stuckmap.git"
-  },
-  "license": "MIT",
-  "packageManager": "pnpm@10.28.0",
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "esbuild"
-    ]
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "pnpm typecheck && pnpm test && pnpm build",
+    "demo": "pnpm build && tsx scripts/make-demo.ts"
   },
   "dependencies": {
+    "@resvg/resvg-js": "^2.6.2",
     "cac": "^7.1.1"
   },
   "devDependencies": {
@@ -51,5 +62,11 @@
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
+  },
+  "packageManager": "pnpm@10.28.0",
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
   }
 }

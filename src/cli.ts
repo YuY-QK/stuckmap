@@ -1,5 +1,7 @@
 import cac from 'cac';
 import { analyze, type AnalyzeOptions } from './analyze.js';
+import { buildCardSvg, writeCard } from './commands/card.js';
+import { buildCompare, formatCompare, parseRange } from './commands/compare.js';
 import { formatDocs, runDocs } from './commands/docs.js';
 import { buildReportData, formatReportSummary, openFile, renderReport, writeReport } from './commands/report.js';
 import { buildScanReport, formatScan, rankedFiles } from './commands/scan.js';
@@ -102,6 +104,37 @@ common(cli.command('docs', 'Turn the evidence for the most-stuck files into AGEN
     });
     if (o.json) printJson(result.kind === 'notes' ? { ...result, writes: result.writes.map(({ before: _b, ...w }) => w) } : result);
     else print(formatDocs(result));
+  });
+
+common(cli.command('compare', 'Friction before vs. after a date (default: when stuckmap notes were added)'))
+  .option('--before <range>', 'Before window, e.g. 2026-11-01..2026-11-15')
+  .option('--after <range>', 'After window, e.g. 2026-11-16..2026-11-30')
+  .option('--split <date>', 'Compare the days before this date with the days after it')
+  .option('--days <n>', 'Window length around --split (default: up to 30 days)')
+  .option('--top <n>', 'How many files to list (default: 15)')
+  .action(async (o: Opts) => {
+    const analysis = await analyze({ ...analyzeOptions(o), since: 'all' });
+    const days = positiveInt(o.days, 'days');
+    const top = positiveInt(o.top, 'top');
+    const report = buildCompare(analysis, {
+      ...(typeof o.before === 'string' && { before: parseRange(o.before) }),
+      ...(typeof o.after === 'string' && { after: parseRange(o.after) }),
+      ...(o.split !== undefined && { split: String(o.split) }),
+      ...(days && { days }),
+      ...(top && { top }),
+    });
+    if (o.json) printJson(report);
+    else print(formatCompare(report));
+  });
+
+common(cli.command('card', 'Write a shareable 1200×630 image of the most-stuck files'))
+  .option('-o, --out <file>', 'Output file: .png (default stuckmap-card.png) or .svg')
+  .option('--anonymize', 'Replace file and repo names with hashes')
+  .action(async (o: Opts) => {
+    const report = buildScanReport(await analyze(analyzeOptions(o)));
+    const svg = buildCardSvg(report, { anonymize: Boolean(o.anonymize) });
+    const out = await writeCard(typeof o.out === 'string' ? o.out : 'stuckmap-card.png', svg);
+    print(`Wrote ${out.path} (${(out.bytes / 1024).toFixed(0)} KB)${o.anonymize ? ' · names anonymized' : ''}`);
   });
 
 common(cli.command('report', 'Write an offline HTML heatmap report'))
